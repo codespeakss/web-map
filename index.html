@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>全国访问量热力图</title>
+  <style>
+    html,body { height:100%; margin:0; font-family:system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+    #app { display:flex; height:100%; }
+    #chart { flex:1; min-height:400px; }
+    #sidebar { width:360px; padding:16px; box-sizing:border-box; border-left:1px solid #eee; background:#fafafa; }
+    h1 { margin:0 0 12px 0; font-size:18px; }
+    textarea { width:100%; height:180px; box-sizing:border-box; font-family:monospace; margin-bottom:8px; }
+    input[type=file] { display:block; margin-bottom:8px; }
+    button { padding:8px 12px; margin-right:8px; cursor:pointer; }
+    .note { color:#666; font-size:13px; margin-top:8px; }
+    footer { font-size:12px; color:#999; margin-top:12px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="chart"></div>
+    <div id="sidebar">
+      <h1>全国访问量热力图</h1>
+      <p>说明：默认显示示例数据。可粘贴 JSON（[{"name":"北京","value":123},... ]）或上传 CSV（province,value）后点击“更新图表”。</p>
+
+      <label for="file">上传 CSV 文件：</label>
+      <input id="file" type="file" accept=".csv,text/csv" />
+
+      <label for="data">或粘贴 JSON/CSV 数据：</label>
+      <textarea id="data" placeholder='JSON 示例：[{"name":"北京","value":120}, {"name":"广东","value":300}]'></textarea>
+      <div>
+        <button id="btnUpdate">更新图表</button>
+        <button id="btnSample">加载示例数据</button>
+      </div>
+
+      <div class="note">注意：省份名称请使用常见中文名称（例如：北京, 上海, 广东, 四川 等）。CSV 第一列为省份，第二列为数值。</div>
+      <footer>实现：ECharts（CDN）。数据格式简单，可扩展为从服务端拉取。</footer>
+    </div>
+  </div>
+
+  <!-- ECharts 核心 -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script src="static/js/main.js"></script>
+</body>
+</html>
