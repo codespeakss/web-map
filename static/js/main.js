@@ -2,6 +2,8 @@
 (async function(){
   const chartDiv = document.getElementById('chart');
   const chart = echarts.init(chartDiv);
+  // store loaded China geo for name-mapping
+  let chinaGeo = null;
 
   // 先尝试加载中国 GeoJSON 并注册为地图（避免使用不存在的 china.js CDN 路径）
   // 使用一个稳定的 GeoJSON 源（阿里云公共 Geo 数据）。如果需要离线使用，可把文件下载到 static/map/china.json 并修改路径。
@@ -9,8 +11,9 @@
     const geoRes = await fetch('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json');
     if (!geoRes.ok) throw new Error('HTTP ' + geoRes.status);
     const geoJson = await geoRes.json();
-    echarts.registerMap('china', geoJson);
-    console.log('已加载并注册中国地图 GeoJSON');
+  echarts.registerMap('china', geoJson);
+  chinaGeo = geoJson;
+  console.log('已加载并注册中国地图 GeoJSON');
   } catch (err) {
     console.error('无法加载中国地图 GeoJSON，地图可能无法正确显示：', err);
     // 让用户在侧边栏看到提示（如果页面有 textarea，就添加提示文本）。
@@ -25,7 +28,11 @@
     return {
       tooltip: {
         trigger: 'item',
-        formatter: '{b}<br/>访问量：{c}'
+        formatter: function(params) {
+          // params.value may be undefined if region has no data
+          const val = (params && (params.value || params.data && params.data.value) );
+          return params.name + '<br/>访问量：' + (typeof val === 'number' ? val : '无数据');
+        }
       },
       visualMap: {
         min: 0,
@@ -51,6 +58,52 @@
     };
   }
 
+  // Normalize Chinese province names by removing common suffixes/words and spaces
+  function normalizeName(name) {
+    if (!name) return '';
+    return name.replace(/\s+/g, '')
+               .replace(/省|市|自治区|特别行政区|维吾尔族自治区|回族自治区|壮族自治区|地区|盟|自治州|自治县/g, '')
+               .replace(/（.*?）|\(.*?\)/g, '');
+  }
+
+  // Build a map from normalized geo feature name -> canonical geo name
+  function buildGeoNameMap() {
+    const map = new Map();
+    if (!chinaGeo || !chinaGeo.features) return map;
+    for (const f of chinaGeo.features) {
+      const props = f.properties || {};
+      // common property keys that may hold the display name
+      const gname = props.name || props.N || props.fullname || props.NAME || props.cityname || props.shortName;
+      if (!gname) continue;
+      const nk = normalizeName(String(gname));
+      if (!map.has(nk)) map.set(nk, String(gname));
+    }
+    return map;
+  }
+
+  // Map incoming data items to the canonical geo region names when possible
+  function mapDataToGeo(data) {
+    if (!Array.isArray(data) || !chinaGeo) return data;
+    const geoMap = buildGeoNameMap();
+    const out = [];
+    for (const item of data) {
+      const name = String(item.name || '');
+      const val = Number(item.value) || 0;
+      const nk = normalizeName(name);
+      let matchedName = null;
+      if (geoMap.has(nk)) matchedName = geoMap.get(nk);
+      else {
+        // try fuzzy match: find any geo key that contains nk or vice versa
+        for (const [k, v] of geoMap.entries()) {
+          if (!k || !nk) continue;
+          if (k.indexOf(nk) !== -1 || nk.indexOf(k) !== -1) { matchedName = v; break; }
+        }
+      }
+      out.push({ name: matchedName || name, value: val });
+    }
+    return out;
+  }
+
   async function loadSample() {
     try {
       const res = await fetch('data/sample-data.json');
@@ -63,7 +116,9 @@
   }
 
   function updateChart(data) {
-    const option = makeOption(data);
+    // map incoming data to geo feature names to ensure values are bound correctly
+    const mapped = mapDataToGeo(data);
+    const option = makeOption(mapped);
     chart.setOption(option, { notMerge: true });
   }
 
